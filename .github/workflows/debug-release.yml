@@ -1,0 +1,53 @@
+name: Debug APK Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+
+      - name: Build debug APK
+        run: bash ./gradlew :app:assembleDebug --no-configuration-cache --console=plain
+
+      - name: Verify APK
+        id: apk
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          cp "$apk" "$RUNNER_TEMP/TelemetryCleaner-v1.7-debug.apk"
+          echo "path=$RUNNER_TEMP/TelemetryCleaner-v1.7-debug.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_APK: ${{ steps.apk.outputs.path }}
+        run: |
+          tag="v1.7-debug"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RELEASE_APK" --clobber
+          else
+            gh release create "$tag" "$RELEASE_APK" --target "$GITHUB_SHA" --title "TelemetryCleaner v1.7 (debug)" --notes "Debug-signed APK built by GitHub Actions from commit $GITHUB_SHA. No Actions artifact uploaded; APK stored only in this Release."
+          fi
