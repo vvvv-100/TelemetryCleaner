@@ -28,6 +28,16 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
 
+      - name: Check Maven repositories
+        run: |
+          for url in \
+            https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.3.21/kotlin-stdlib-2.3.21.pom \
+            https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.5.1/gradle-9.5.1.pom \
+            https://plugins.gradle.org/m2/org/jetbrains/kotlin/compose-compiler-gradle-plugin/2.2.10/compose-compiler-gradle-plugin-2.2.10.pom; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)
+            echo "$code $url"
+          done
+
       - name: Build debug APK
         run: bash ./gradlew :app:assembleDebug --no-configuration-cache --console=plain
 
